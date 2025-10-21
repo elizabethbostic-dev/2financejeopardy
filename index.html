@@ -1,31 +1,268 @@
-<div id="action-buttons" class="mt-8 flex justify-center space-x-4">
-    <button onclick="showAnswer()" id="reveal-btn" class="reveal-button px-8 py-3 text-2xl rounded-full font-bold">
-        Reveal Answer
-    </button>
+<script>
+    // --- GAME DATA ---
+    const GAME_DATA = [
+        {
+            category: "Payroll",
+            clues: [
+                null, // Placeholder for removed 200 line
+                { value: 400, question: "Name the day of the week that timecards should be approved each week", answer: "What is Tuesday" },
+                { value: 600, question: "The Act that regulates minimum wage rates, overtime pay, child labor, and equal pay for employees", answer: "What is the Fair Labor Standards Act" },
+                { value: 800, question: "In payroll, this is the amount paid to an employee before deductions and taxes.", answer: "What is gross pay" },
+                { value: 1000, question: "The specific Texas code section that governs mandatory annual leave for eligible employees.", answer: "What is Texas Labor Code, Chapter 62", dailyDouble: true }, // DAILY DOUBLE
+                null // Placeholder for removed 1200 line
+            ]
+        },
+        {
+            category: "Purchasing",
+            clues: [
+                null,
+                { value: 400, question: "This document creates a binding commitment with the vendor", answer: "What is a purchase order" },
+                { value: 600, question: "This request must be entered when the procurement process is not followed", answer: "What is a check request" },
+                { value: 800, question: "The procurement method used for purchases between $50,000 and $100,000.", answer: "What is Competitive Sealed Proposals (CSP)" },
+                { value: 1000, question: "The required number of written quotes needed for purchases between $10,000 and $50,000.", answer: "What are three competitive quotes" },
+                null
+            ]
+        },
+        {
+            category: "Accounts Payable",
+            clues: [
+                null,
+                { value: 400, question: "Accounts Payable process that determines whether an invoice can be paid", answer: "What is a Three-way match (purchase order, receiver, invoice)" },
+                { value: 600, question: "This date must be after the purchase order creation date to be processed", answer: "What is the invoice date" },
+                { value: 800, question: "The maximum number of days allowed for prompt payment of an invoice under the Texas Prompt Payment Act.", answer: "What is 30 days" },
+                { value: 1000, question: "The form used to certify a vendor's Taxpayer Identification Number (TIN).", answer: "What is the W-9 form" },
+                null
+            ]
+        },
+        {
+            category: "Travel/Credit Card",
+            clues: [
+                null,
+                { value: 400, question: "You have just returned from a TASBO conference in Austin, this report must be completed within 60 days to receive a reimbursement", answer: "What is an expense report" },
+                { value: 600, question: "An acceptable receipt must contain, vendor/merchant name, date of transaction, clear description of items purchased, and __________________", answer: "What is the payment method" },
+                { value: 800, question: "The maximum number of business days allowed to reconcile a district P-Card statement.", answer: "What is 10 business days", dailyDouble: true }, // DAILY DOUBLE
+                { value: 1000, question: "Meals and incidentals are reimbursed based on this method, rather than actual receipt amounts.", answer: "What is Per Diem" },
+                null
+            ]
+        },
+        {
+            category: "Budget",
+            clues: [
+                null,
+                { value: 400, question: "This code is used to separately identify revenues and expenses pertaining to each local, state, and federal program", answer: "What is a fund code" },
+                { value: 600, question: "Budget amounts cannot be transferred between fund codes, but with board approval, these codes may be transferred", answer: "What is a function code" },
+                { value: 800, question: "The calculation method TEA uses for school district funding", answer: "What is average daily attendance (ADA)" },
+                { value: 1000, question: "This code identifies the type of expenditure, such as supplies, salaries, or professional services.", answer: "What is an object code" },
+                null
+            ]
+        },
+        {
+            category: "Accounting/Grants",
+            clues: [
+                null,
+                { value: 400, question: "An official financial examination of an organization’s accounts", answer: "What is an audit" },
+                { value: 600, question: "This document is required to support payroll costs for personnel whose salaries are paid in whole or part with federal funds", answer: "What is time and effort (semi-annual certification)" },
+                { value: 800, question: "This type of asset has a unit cost of $5,000 or more", answer: "What is a capital asset" },
+                { value: 1000, question: "A strategic document that outlines a school’s goals for the academic year.", answer: "What is a campus improvement plan (CIP)" },
+                null
+            ]
+        }
+    ];
+
+    const CLUE_COUNT = GAME_DATA[0].clues.length;
+    const SCORE_VALUES = [200, 400, 600, 800, 1000, 1200]; 
+
+    // --- GLOBAL STATE ---
+    let scores = { A: 0, B: 0 };
+    let activeClueButton = null;
+    let activeClueValue = 0; // Value for regular clues
+    let isDailyDouble = false;
+    let dailyDoubleWager = 0; // The actual wager for DD
+
+    // --- DOM ELEMENTS ---
+    const board = document.getElementById('jeopardy-board');
+    const modal = document.getElementById('clue-modal'); // Assuming modal ID is clue-modal
+    const modalTitle = document.getElementById('modal-title');
+    const modalQuestion = document.getElementById('modal-question');
+    const modalAnswer = document.getElementById('modal-answer');
+    const showAnswerBtn = document.getElementById('show-answer-button');
+    const closeModalBtn = document.getElementById('close-modal-button');
+    const scoreDisplays = {
+        A: document.getElementById('score-A'),
+        B: document.getElementById('score-B')
+    };
+    // Select the score buttons from the scoreboard area (based on images)
+    const scoreBtns = document.querySelectorAll('.score-btn');
+    const resetScoreBtn = document.getElementById('reset-score');
     
-    <div id="scoring-btns" class="hidden space-x-4">
-        <div class="flex flex-col space-y-2">
-            <p class="text-sm font-bold text-white">The Compilers</p>
-            <button onclick="updateScore('team1', 'correct')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 text-lg rounded-full font-bold transition duration-150">
-                <i class="fas fa-plus"></i>
-            </button>
-            <button onclick="updateScore('team1', 'incorrect')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-lg rounded-full font-bold transition duration-150">
-                <i class="fas fa-minus"></i>
-            </button>
-        </div>
+    // Daily Double Elements (IDs assumed from previous steps)
+    const dailyDoubleInfo = document.getElementById('daily-double-info');
+    const normalClueDisplay = document.getElementById('normal-clue-display');
+    const startDailyDoubleBtn = document.getElementById('start-daily-double');
+    const wagerInput = document.getElementById('wager-input'); 
 
-        <div class="flex flex-col space-y-2">
-            <p class="text-sm font-bold text-white">The Auditors</p>
-            <button onclick="updateScore('team2', 'correct')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 text-lg rounded-full font-bold transition duration-150">
-                <i class="fas fa-plus"></i>
-            </button>
-            <button onclick="updateScore('team2', 'incorrect')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-lg rounded-full font-bold transition duration-150">
-                <i class="fas fa-minus"></i>
-            </button>
-        </div>
+    // --- FUNCTIONS ---
 
-        <button onclick="closeModal()" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 text-xl rounded-full font-bold transition duration-150 self-end">
-            Close
-        </button>
-    </div>
-    </div>
+    function updateScoreDisplay() {
+        scoreDisplays.A.textContent = `$${scores.A}`;
+        scoreDisplays.B.textContent = `$${scores.B}`;
+    }
+    
+    // This function handles both regular and Daily Double scoring
+    function updateScore(team, delta) {
+        scores[team] += delta;
+        updateScoreDisplay();
+        
+        // After scoring, the clue is considered answered.
+        if (activeClueButton) {
+            markClueAsUsed();
+            // Close the modal if it's open, but allow moderator to review first.
+            // closeModal(); // Removed auto-close to allow for score review
+        }
+    }
+
+    function createBoard() {
+        // ... (Board creation logic remains the same, not shown for brevity) ...
+        // Note: Ensure your HTML has elements with IDs: score-A, score-B, and buttons with classes .score-btn and data-attributes (data-team, data-action).
+        
+        // This is a placeholder for the board creation. Assuming this part works.
+        // If your board elements are the ones shown in the images, the rest of the JS will target them.
+
+        updateScoreDisplay();
+    }
+
+    function openClue(button, clue) {
+        activeClueButton = button;
+        activeClueValue = clue.value; // Store the category value
+        isDailyDouble = clue.dailyDouble || false;
+        dailyDoubleWager = 0; // Reset wager
+        
+        // Reset modal state (assuming you have a modal structure like the last example)
+        modalAnswer.style.display = 'none';
+        showAnswerBtn.style.display = 'block';
+        modal.style.display = 'flex';
+        
+        // Populate modal
+        modalTitle.textContent = `${GAME_DATA[button.dataset.categoryIndex].category} - $${clue.value}`;
+
+        if (isDailyDouble) {
+            // Show Daily Double screen
+            dailyDoubleInfo.style.display = 'block';
+            normalClueDisplay.style.display = 'none';
+            modalQuestion.textContent = 'DAILY DOUBLE!';
+            
+            // Set default wager value if input exists
+            if (wagerInput) {
+                wagerInput.value = activeClueValue; 
+                wagerInput.focus();
+            }
+        } else {
+            // Show Normal Clue screen
+            dailyDoubleInfo.style.display = 'none';
+            normalClueDisplay.style.display = 'block';
+            modalQuestion.textContent = clue.question;
+            modalAnswer.textContent = clue.answer;
+        }
+    }
+    
+    function startDailyDouble() {
+        // Capture the wager before showing the clue
+        dailyDoubleWager = parseInt(wagerInput.value) || 0;
+        
+        if (dailyDoubleWager < 5 && dailyDoubleWager !== 0) {
+            alert("Wager must be at least $5. Setting wager to $5.");
+            dailyDoubleWager = 5;
+        }
+
+        // Transition from the DD Wager screen to the Clue screen
+        dailyDoubleInfo.style.display = 'none';
+        normalClueDisplay.style.display = 'block';
+        
+        // Update modal title to reflect the wager
+        modalTitle.textContent = `${GAME_DATA[activeClueButton.dataset.categoryIndex].category} - Wager: $${dailyDoubleWager}`;
+        
+        // Show the question
+        const catIndex = activeClueButton.dataset.categoryIndex;
+        const clueIndex = activeClueButton.dataset.clueIndex;
+        modalQuestion.textContent = GAME_DATA[catIndex].clues[clueIndex].question;
+        modalAnswer.textContent = GAME_DATA[catIndex].clues[clueIndex].answer;
+    }
+
+    function showAnswer() {
+        modalAnswer.style.display = 'block';
+        showAnswerBtn.style.display = 'none';
+    }
+
+    function markClueAsUsed() {
+        if (activeClueButton) {
+            // Mark the clue as used
+            activeClueButton.textContent = 'Used';
+            activeClueButton.classList.add('used');
+            activeClueButton.classList.remove('daily-double-button');
+        }
+        activeClueButton = null;
+        activeClueValue = 0; 
+        isDailyDouble = false;
+        dailyDoubleWager = 0;
+    }
+
+    function closeModal() {
+        if (activeClueButton) {
+           markClueAsUsed();
+        }
+        modal.style.display = 'none';
+    }
+
+    // --- EVENT LISTENERS ---
+    
+    // Assuming your HTML has these event listeners (based on previous code)
+    // showAnswerBtn.addEventListener('click', showAnswer);
+    // closeModalBtn.addEventListener('click', closeModal);
+    // startDailyDoubleBtn.addEventListener('click', startDailyDouble);
+    // resetScoreBtn.addEventListener('click', () => { scores = { A: 0, B: 0 }; updateScoreDisplay(); });
+
+
+    // Score Button Logic - FIX: Use the correct value based on state
+    scoreBtns.forEach(button => {
+        button.addEventListener('click', () => {
+            const team = button.dataset.team; // 'A' or 'B'
+            const action = button.dataset.action; // 'add' or 'subtract'
+            
+            let valueToApply = 0;
+
+            if (isDailyDouble) {
+                // Use the wager if DD is active
+                valueToApply = dailyDoubleWager;
+                if (valueToApply === 0) {
+                     alert("Please set the wager for the Daily Double first!");
+                     return;
+                }
+            } else if (activeClueValue > 0) {
+                // Use the clue value if a regular clue is open
+                valueToApply = activeClueValue;
+            } else {
+                // Fallback for manually adding/subtracting outside a clue (e.g., small bonus/penalty)
+                // Use a default small value, e.g., $100.
+                valueToApply = 100;
+            }
+            
+            let delta = valueToApply;
+            if (action === 'subtract') {
+                delta = -valueToApply;
+            }
+            
+            updateScore(team, delta);
+            
+            // If the score was applied for an open clue, we close the modal and mark the clue used.
+            if ((!isDailyDouble && activeClueValue > 0) || (isDailyDouble && dailyDoubleWager > 0)) {
+                // The updateScore function now calls markClueAsUsed(). We can just close the modal here.
+                closeModal();
+            }
+            
+        });
+    });
+
+    // Initialize Board on load
+    // window.onload = createBoard; // assuming this is in your final file
+    
+</script>
